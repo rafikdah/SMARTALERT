@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ────────────────────────────────────────────────
+
+enum Role {
+  OPERATOR
+  MAINTENANCE_TECH
+  QUALITY_TECH
+  TEAM_LEADER
+  MAINTENANCE_MANAGER
+  QUALITY_MANAGER
+  PRODUCTION_MANAGER
+  PLANT_MANAGER
+}
+
+enum AlertStatus {
+  NEW                  // Alerte créée par Opérateur ou TechQualite
+  ACCEPTED             // Acceptée par TechMaintenance
+  IN_PROGRESS          // Intervention en cours
+  AWAITING_VALIDATION  // TechMaintenance demande validation → TechQualite
+  BEING_VALIDATED      // TechQualite a accepté, en cours de validation
+  CLOSED               // TechQualite a validé → alerte fermée
+  REJECTED             // TechQualite a refusé → retour IN_PROGRESS
+}
+
+enum NiveauEscalade {
+  NORMAL
+  TEAM_LEADER_ALERTE
+  MAINTENANCE_MGR_ALERTE
+  LATE
+  CRITICAL
+}
+
+enum MachineStatus {
+  RUNNING
+  STOPPED
+  IN_MAINTENANCE
+}
+
+// ─── MODELS ───────────────────────────────────────────────
+
+model Departement {
+  id        Int       @id @default(autoincrement())
+  nom       String    @unique
+  users     User[]
+  machines  Machine[]
+  createdAt DateTime  @default(now())
+}
+
+model Shift {
+  id         Int      @id @default(autoincrement())
+  nom        String
+  heureDebut DateTime
+  heureFin   DateTime
+  users      User[]
+  createdAt  DateTime @default(now())
+}
+
+model User {
+  id               Int            @id @default(autoincrement())
+  nom              String
+  prenom           String
+  email            String         @unique
+  matricule        String         @unique
+  passwordHash     String
+  refreshTokenHash String?
+  role             Role
+  present          Boolean?
+  departementId    Int
+  shiftId          Int
+  departement      Departement    @relation(fields: [departementId], references: [id])
+  shift            Shift          @relation(fields: [shiftId], references: [id])
+  alertesCreees    Alerte[]       @relation("AlerteCreateur")
+  alertesAcceptees Alerte[]       @relation("AlerteAccepteur")
+  alertesValidees  Alerte[]       @relation("AlerteValidateur")
+  interventions    Intervention[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model Machine {
+  id               Int           @id @default(autoincrement())
+  nom              String
+  etat             MachineStatus @default(RUNNING)
+  tempsArretCumule Int           @default(0)
+  departementId    Int
+  departement      Departement   @relation(fields: [departementId], references: [id])
+  alertes          Alerte[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model Alerte {
+  id                      Int            @id @default(autoincrement())
+  description             String
+  photoUrl                String?
+  horodatageCreation      DateTime       @default(now())
+
+  // ── Timestamps du cycle de vie ──────────────────────────
+  heureAcceptation        DateTime?      // TechMaintenance accepte (US2)
+  heureDebutIntervention  DateTime?      // TechMaintenance démarre (US3)
+  heureDemandeValidation  DateTime?      // TechMaintenance demande validation (US5)
+  heureAcceptationQualite DateTime?      // TechQualite accepte la validation
+  heureFermeture          DateTime?      // TechQualite valide/ferme (US6)
+
+  statut                  AlertStatus    @default(NEW)
+  niveauEscalade          NiveauEscalade @default(NORMAL)
+
+  // ── Relations utilisateurs ──────────────────────────────
+  machineId               Int
+  createurId              Int
+  accepteurId             Int?           // TechMaintenance qui accepte l'alerte (US2)
+  validateurId            Int?           // TechQualite qui valide l'intervention (US6)
+
+  machine                 Machine        @relation(fields: [machineId], references: [id])
+  createur                User           @relation("AlerteCreateur",   fields: [createurId],   references: [id])
+  accepteur               User?          @relation("AlerteAccepteur",  fields: [accepteurId],  references: [id])
+  validateur              User?          @relation("AlerteValidateur", fields: [validateurId], references: [id])
+
+  intervention            Intervention?
+  escalades               Escalade[]
+
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+
+  @@index([statut])
+  @@index([machineId])
+  @@index([horodatageCreation])
+}
+
+model Intervention {
+  id               Int       @id @default(autoincrement())
+  descriptionPanne String
+  causeRacine      String
+  solution         String
+  piecesUtilisees  String?
+  heureDebut       DateTime
+  heureFin         DateTime?
+  dureeMinutes     Int?
+  alerteId         Int       @unique
+  technicienId     Int
+  alerte           Alerte    @relation(fields: [alerteId], references: [id])
+  technicien       User      @relation(fields: [technicienId], references: [id])
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Escalade {
+  id       Int            @id @default(autoincrement())
+  alerteId Int
+  niveau   NiveauEscalade
+  notifieA DateTime       @default(now())
+  alerte   Alerte         @relation(fields: [alerteId], references: [id])
+
+  @@unique([alerteId, niveau])
+}

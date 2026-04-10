@@ -17,11 +17,12 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class UsersController {
-  constructor(private usersService: UsersService) {}
+  constructor(private usersService: UsersService, private prisma: PrismaService) {}
 
   @Post()
   @Roles(
@@ -62,6 +63,12 @@ export class UsersController {
     return this.usersService.findGrouped();
   }
 
+  @Get('stats')
+  @Roles('MAINTENANCE_MANAGER')
+  getStats() {
+    return this.usersService.getStats();
+  }
+ 
   @Get(':id')
   @Roles(
     'PLANT_MANAGER',
@@ -97,4 +104,16 @@ export class UsersController {
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.usersService.remove(id);
   }
+
+@Put('push-token')
+@UseGuards(JwtAuthGuard)
+async savePushToken(
+  @Request() req,
+  @Body() body: { token: string }
+) {
+  return this.prisma.user.update({
+    where: { id: req.user.id },
+    data: { expoPushToken: body.token }
+  });
+}
 }

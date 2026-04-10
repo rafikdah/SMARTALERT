@@ -152,4 +152,15 @@ export class UsersService {
     await this.prisma.user.delete({ where: { id } });
     return { message: `Utilisateur #${id} supprimé avec succès` };
   }
+
+  // ── Statistiques des utilisateurs ─────────────────────
+  async getStats() {
+    const [maintenanceTechs, qualityTechs] = await Promise.all([
+      this.prisma.user.count({ where: { role: 'MAINTENANCE_TECH' } }),
+      this.prisma.user.count({ where: { role: 'QUALITY_TECH' } }),
+    ]);
+
+    return { maintenanceTechs, qualityTechs };
+  }
+  
 }

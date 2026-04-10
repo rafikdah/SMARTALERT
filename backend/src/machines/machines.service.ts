@@ -68,4 +68,10 @@ export class MachinesService {
     await this.prisma.machine.delete({ where: { id } });
     return { message: `Machine #${id} supprimée avec succès` };
   }
+
+  // ── Statistiques des machines ─────────────────────────
+  async getStats() {
+    const total = await this.prisma.machine.count();
+    return { total };
+  }
 }

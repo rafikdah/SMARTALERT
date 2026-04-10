@@ -36,9 +36,16 @@ export class MachinesController {
     'TEAM_LEADER',
     'MAINTENANCE_TECH',
     'QUALITY_TECH',
+    'OPERATOR',
   )
   findAll() {
     return this.machinesService.findAll();
+  }
+
+  @Get('stats')
+  @Roles('MAINTENANCE_MANAGER')
+  getStats() {
+    return this.machinesService.getStats();
   }
 
   @Get('status')

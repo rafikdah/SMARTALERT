@@ -75,6 +75,7 @@ model User {
   present          Boolean?
   departementId    Int
   shiftId          Int
+   expoPushToken String? 
   departement      Departement    @relation(fields: [departementId], references: [id])
   shift            Shift          @relation(fields: [shiftId], references: [id])
   alertesCreees    Alerte[]       @relation("AlerteCreateur")

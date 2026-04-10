@@ -54,6 +54,12 @@ export class AlertsController {
     return this.alertsService.findAll(statut);
   }
 
+  @Get('stats')
+  @Roles('MAINTENANCE_MANAGER')
+  getStats() {
+    return this.alertsService.getStats();
+  }
+
   @Get('history')
   @Roles('PLANT_MANAGER', 'MAINTENANCE_MANAGER', 'QUALITY_MANAGER')
   findHistory(

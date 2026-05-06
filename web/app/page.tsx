@@ -9,7 +9,7 @@ import MttrMtbfChart from '@/components/dashboard/MttrMtbfChart';
 import DowntimeChart from '@/components/dashboard/DowntimeChart';
 import IncidentShiftChart from '@/components/dashboard/IncidentShiftChart';
 import InterventionsChart from '@/components/dashboard/InterventionsChart';
-import { getToken, fetchDashboard, fetchDepartements, fetchShifts, type DashboardData } from '@/lib/api';
+import { fetchDashboard, fetchDepartements, fetchShifts, type DashboardData } from '@/lib/api';
 import type { Filters } from '@/lib/data';
 import { Loader2 } from 'lucide-react';
 
@@ -43,13 +43,8 @@ export default function DashboardPage() {
     }
   }, [router]);
 
-  // Redirect to login if no token, then load data
+  // Load departments, shifts and dashboard data on mount (middleware guards auth)
   useEffect(() => {
-    if (!getToken()) {
-      router.replace('/login');
-      return;
-    }
-    // Load departments and shifts from DB in parallel with dashboard data
     Promise.all([fetchDepartements(), fetchShifts()]).then(([depts, shfts]) => {
       setDepts(depts);
       setShifts(shfts);

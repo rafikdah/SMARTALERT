@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Activity, Loader2 } from 'lucide-react';
-import { login } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,10 +16,18 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      await login(matricule, password);
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matricule, password }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({})) as Record<string, unknown>;
+        throw new Error((err.message as string) ?? 'Login failed');
+      }
       router.replace('/');
-    } catch (err: any) {
-      setError(err.message ?? 'Login failed');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
       setLoading(false);
     }

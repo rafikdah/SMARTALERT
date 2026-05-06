@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, BarChart2, Bell, Cog, LayoutDashboard, Users, Wrench } from 'lucide-react';
+import { Activity, BarChart2, Bell, Cog, LayoutDashboard, LogOut, Users, Wrench } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 const NAV = [
@@ -16,6 +16,11 @@ interface SidebarProps { activePage?: string }
 
 export default function Sidebar({ activePage }: SidebarProps) {
   const router = useRouter();
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.replace('/login');
+  };
 
   return (
     <aside className="w-60 shrink-0 bg-gray-900 flex flex-col h-full">
@@ -52,8 +57,15 @@ export default function Sidebar({ activePage }: SidebarProps) {
       </nav>
 
       {/* Footer */}
-      <div className="px-5 py-4 border-t border-gray-800">
+      <div className="px-5 py-4 border-t border-gray-800 flex items-center justify-between">
         <p className="text-xs text-gray-500">v1.0.0</p>
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-red-400 transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          Logout
+        </button>
       </div>
     </aside>
   );

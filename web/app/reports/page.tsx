@@ -6,7 +6,7 @@ import Sidebar from '@/components/dashboard/Sidebar';
 import TopDowntimeChart from '@/components/dashboard/TopDowntimeChart';
 import WeakMtbfChart from '@/components/dashboard/WeakMtbfChart';
 import MachineMttrMtbfChart from '@/components/dashboard/MachineMttrMtbfChart';
-import { getToken, getRole, clearToken, fetchMachineReports, fetchDepartements, type MachinePerf } from '@/lib/api';
+import { fetchMachineReports, fetchDepartements, type MachinePerf } from '@/lib/api';
 import { Loader2, LogOut } from 'lucide-react';
 
 export default function ReportsPage() {
@@ -17,6 +17,14 @@ export default function ReportsPage() {
   const [departments, setDepts] = useState<string[]>(['All']);
   const [department, setDepartment] = useState('All');
   const [selectedMachine, setSelectedMachine] = useState('');
+  const [myRole, setMyRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then((r) => r.json())
+      .then((d: { role?: string | null }) => setMyRole(d.role ?? null))
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async (dept: string) => {
     setLoading(true);
@@ -36,7 +44,6 @@ export default function ReportsPage() {
   }, [router, selectedMachine]);
 
   useEffect(() => {
-    if (!getToken()) { router.replace('/login'); return; }
     fetchDepartements().then(setDepts);
     load('All');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,7 +65,7 @@ export default function ReportsPage() {
               <p className="text-xs text-gray-500">Machine performance</p>
             </div>
             <button
-              onClick={() => { clearToken(); router.replace('/login'); }}
+              onClick={async () => { await fetch('/api/auth/logout', { method: 'POST' }); router.replace('/login'); }}
               className="flex items-center gap-2 text-sm text-gray-500 hover:text-red-500 transition-colors"
             >
               <LogOut className="w-4 h-4" /> Logout
@@ -71,7 +78,7 @@ export default function ReportsPage() {
               <button className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white font-medium">
                 Machines
               </button>
-              {['PLANT_MANAGER', 'MAINTENANCE_MANAGER'].includes(getRole() ?? '') && (
+              {['PLANT_MANAGER', 'MAINTENANCE_MANAGER'].includes(myRole ?? '') && (
                 <button
                   onClick={() => router.push('/reports/technicians')}
                   className="px-4 py-2 text-sm rounded-lg text-gray-600 hover:bg-gray-100 transition-colors"

@@ -6,7 +6,7 @@ import Sidebar from '@/components/dashboard/Sidebar';
 import TopTechInterventionsChart from '@/components/dashboard/TopTechInterventionsChart';
 import TopTechAvgTimeChart from '@/components/dashboard/TopTechAvgTimeChart';
 import TechDetailChart from '@/components/dashboard/TechDetailChart';
-import { getToken, clearToken, fetchTechReports, fetchDepartements, fetchShifts, type TechPerf } from '@/lib/api';
+import { fetchTechReports, fetchDepartements, fetchShifts, type TechPerf } from '@/lib/api';
 import { Loader2, LogOut } from 'lucide-react';
 
 export default function TechReportsPage() {
@@ -41,7 +41,6 @@ export default function TechReportsPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!getToken()) { router.replace('/login'); return; }
     Promise.all([fetchDepartements(), fetchShifts()]).then(([d, s]) => {
       setDepts(d);
       setShifts(s);
@@ -67,7 +66,7 @@ export default function TechReportsPage() {
             <p className="text-xs text-gray-500">Maintenance technician evaluation</p>
           </div>
           <button
-            onClick={() => { clearToken(); router.replace('/login'); }}
+            onClick={async () => { await fetch('/api/auth/logout', { method: 'POST' }); router.replace('/login'); }}
             className="flex items-center gap-2 text-sm text-gray-500 hover:text-red-500 transition-colors"
           >
             <LogOut className="w-4 h-4" /> Logout

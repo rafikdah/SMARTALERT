@@ -19,10 +19,11 @@ export function middleware(request: NextRequest) {
   // Always allow the login page
   if (pathname.startsWith('/login')) return NextResponse.next();
 
+  const token = request.cookies.get('sa_token')?.value;
   const role = request.cookies.get('sa_role')?.value;
 
   // Not authenticated or role not in allowed manager roles → redirect to login
-  if (!role || !MANAGER_ROLES.includes(role)) {
+  if (!token || !role || !MANAGER_ROLES.includes(role)) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
@@ -38,5 +39,6 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon\\.ico).*)'],
+  // Exclude static assets, images, favicon, and all /api/ routes
+  matcher: ['/((?!_next/static|_next/image|favicon\.ico|api/).*)'],
 };

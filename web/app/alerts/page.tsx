@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/dashboard/Sidebar';
-import { getToken, fetchAlerts, fetchDepartements, type Alert } from '@/lib/api';
+import { fetchAlerts, fetchDepartements, type Alert } from '@/lib/api';
 import { Search, RefreshCw, Filter, Loader2, ChevronDown } from 'lucide-react';
 
 const STATUS_OPTIONS = [
@@ -72,9 +72,8 @@ export default function AlertsPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!getToken()) { router.replace('/login'); return; }
     load();
-  }, [load, router]);
+  }, [load]);
 
   const filtered = alerts.filter(a => {
     const date = new Date(a.horodatageCreation);

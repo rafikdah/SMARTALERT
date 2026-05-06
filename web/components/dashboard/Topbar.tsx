@@ -3,7 +3,6 @@
 import { Calendar, ChevronDown, LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { DATE_RANGES, type Filters } from '@/lib/data';
-import { clearToken } from '@/lib/api';
 
 interface TopbarProps {
   filters: Filters;
@@ -31,8 +30,8 @@ export default function Topbar({ filters, onChange, departments, shifts }: Topba
   const router = useRouter();
   const set = (key: keyof Filters) => (v: string) => onChange({ ...filters, [key]: v });
 
-  const handleLogout = () => {
-    clearToken();
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
     router.replace('/login');
   };
 

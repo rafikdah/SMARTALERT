@@ -1,43 +1,37 @@
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
-
-// ─── Token helpers ────────────────────────────────────────────────────────────
-export const getToken = () =>
-  typeof window !== 'undefined' ? localStorage.getItem('sa_token') : null;
-
-export const getRole = () =>
-  typeof window !== 'undefined' ? localStorage.getItem('sa_role') : null;
-
-export const setToken = (token: string) => {
-  localStorage.setItem('sa_token', token);
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    const role: string = payload.role ?? '';
-    localStorage.setItem('sa_role', role);
-    document.cookie = `sa_role=${role}; path=/; SameSite=Lax`;
-  } catch {}
-};
-
-export const clearToken = () => {
-  localStorage.removeItem('sa_token');
-  localStorage.removeItem('sa_role');
-  document.cookie = 'sa_role=; path=/; max-age=0';
-};
+// All backend calls go through /api/proxy/[...path] so the HttpOnly sa_token
+// cookie is forwarded server-side. Never read the token in client code.
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
-export async function login(matricule: string, password: string): Promise<string> {
-  const res = await fetch(`${API}/auth/login`, {
+export async function login(matricule: string, password: string): Promise<{ role: string }> {
+  const res = await fetch('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ matricule, password }),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message ?? 'Login failed');
+    const err = await res.json().catch(() => ({})) as Record<string, unknown>;
+    throw new Error((err.message as string) ?? 'Login failed');
   }
-  const data = await res.json();
-  const token: string = data.access_token ?? data.accessToken;
-  setToken(token);
-  return token;
+  return res.json();
+}
+
+export async function logout(): Promise<void> {
+  await fetch('/api/auth/logout', { method: 'POST' });
+}
+
+/** Returns the current user's role from the server-decoded JWT. */
+export async function getMyRole(): Promise<string | null> {
+  const res = await fetch('/api/auth/me');
+  if (!res.ok) return null;
+  const data = await res.json() as { role?: string | null };
+  return data.role ?? null;
+}
+
+// ─── 401 helper ───────────────────────────────────────────────────────────────
+async function handleUnauthorized(): Promise<never> {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  if (typeof window !== 'undefined') window.location.href = '/login';
+  throw new Error('UNAUTHORIZED');
 }
 
 // ─── Alerts ───────────────────────────────────────────────────────────────────
@@ -64,11 +58,8 @@ export interface Alert {
 }
 
 export async function fetchAlerts(): Promise<Alert[]> {
-  const token = getToken();
-  const res = await fetch(`${API}/alerts`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) { clearToken(); throw new Error('UNAUTHORIZED'); }
+  const res = await fetch('/api/proxy/alerts');
+  if (res.status === 401) return handleUnauthorized();
   if (!res.ok) throw new Error('Failed to load alerts');
   return res.json();
 }
@@ -94,10 +85,7 @@ export interface DashboardData {
 
 // ─── Settings ────────────────────────────────────────────────────────────────
 export async function fetchDepartements(): Promise<string[]> {
-  const token = getToken();
-  const res = await fetch(`${API}/settings/departements`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const res = await fetch('/api/proxy/settings/departements');
   if (!res.ok) return ['All'];
   const ct = res.headers.get('content-type') ?? '';
   if (!ct.includes('application/json')) return ['All'];
@@ -106,10 +94,7 @@ export async function fetchDepartements(): Promise<string[]> {
 }
 
 export async function fetchShifts(): Promise<string[]> {
-  const token = getToken();
-  const res = await fetch(`${API}/settings/shifts`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const res = await fetch('/api/proxy/settings/shifts');
   if (!res.ok) return ['All'];
   const ct = res.headers.get('content-type') ?? '';
   if (!ct.includes('application/json')) return ['All'];
@@ -140,12 +125,9 @@ export interface TechPerf {
 }
 
 export async function fetchMachineReports(departement?: string): Promise<MachinePerf[]> {
-  const token = getToken();
   const qs = departement && departement !== 'All' ? `?departement=${encodeURIComponent(departement)}` : '';
-  const res = await fetch(`${API}/reports/machines${qs}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) { clearToken(); throw new Error('UNAUTHORIZED'); }
+  const res = await fetch(`/api/proxy/reports/machines${qs}`);
+  if (res.status === 401) return handleUnauthorized();
   if (!res.ok) throw new Error('Failed to load reports');
   const ct = res.headers.get('content-type') ?? '';
   if (!ct.includes('application/json')) throw new Error('Invalid response from server');
@@ -153,15 +135,12 @@ export async function fetchMachineReports(departement?: string): Promise<Machine
 }
 
 export async function fetchTechReports(departement?: string, shift?: string): Promise<TechPerf[]> {
-  const token = getToken();
   const params = new URLSearchParams();
   if (departement && departement !== 'All') params.set('departement', departement);
   if (shift && shift !== 'All') params.set('shift', shift);
   const qs = params.toString() ? `?${params}` : '';
-  const res = await fetch(`${API}/reports/technicians${qs}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) { clearToken(); throw new Error('UNAUTHORIZED'); }
+  const res = await fetch(`/api/proxy/reports/technicians${qs}`);
+  if (res.status === 401) return handleUnauthorized();
   if (res.status === 403) throw new Error('Accès refusé');
   if (!res.ok) throw new Error('Failed to load technician reports');
   const ct = res.headers.get('content-type') ?? '';
@@ -174,19 +153,13 @@ export async function fetchDashboard(params: {
   department: string;
   shift: string;
 }): Promise<DashboardData> {
-  const token = getToken();
   const qs = new URLSearchParams({
     dateRange: params.dateRange,
     department: params.department,
     shift: params.shift,
   });
-  const res = await fetch(`${API}/alerts/dashboard?${qs}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) {
-    clearToken();
-    throw new Error('UNAUTHORIZED');
-  }
+  const res = await fetch(`/api/proxy/alerts/dashboard?${qs}`);
+  if (res.status === 401) return handleUnauthorized();
   if (!res.ok) throw new Error('Failed to load dashboard data');
   return res.json();
 }

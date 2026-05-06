@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "@/components/dashboard/Sidebar";
-import { getToken, getRole, fetchDepartements, fetchShifts } from "@/lib/api";
+import { fetchDepartements, fetchShifts } from "@/lib/api";
 import { Loader2, LogOut } from "lucide-react";
 
 interface User {
@@ -38,7 +38,7 @@ export default function UsersPage() {
   const [newUserDepartmentId, setNewUserDepartmentId] = useState<number | null>(null);
   const [newUserShiftId, setNewUserShiftId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const myRole = getRole();
+  const [myRole, setMyRole] = useState<string | null>(null);
   const [editUser, setEditUser] = useState<User | null>(null);
   const [editDepartmentId, setEditDepartmentId] = useState<number | null>(null);
   const [editShiftId, setEditShiftId] = useState<number | null>(null);
@@ -54,47 +54,60 @@ export default function UsersPage() {
     : myRole === "TEAM_LEADER"
     ? ["OPERATOR"]
     : [];
-  const [selectedCreateRole, setSelectedCreateRole] = useState(roleFilter[0] ?? "");
+  const [selectedCreateRole, setSelectedCreateRole] = useState("");
 
   useEffect(() => {
-    if (!getToken()) {
-      router.replace("/login");
-      return;
-    }
+    fetch('/api/auth/me')
+      .then((r) => r.json())
+      .then((d: { role?: string | null }) => {
+        const role = d.role ?? null;
+        setMyRole(role);
+        const filter = role === "PLANT_MANAGER"
+          ? ["PRODUCTION_MANAGER", "MAINTENANCE_MANAGER", "QUALITY_MANAGER"]
+          : role === "MAINTENANCE_MANAGER" ? ["MAINTENANCE_TECH"]
+          : role === "QUALITY_MANAGER" ? ["QUALITY_TECH"]
+          : role === "PRODUCTION_MANAGER" ? ["TEAM_LEADER"]
+          : role === "TEAM_LEADER" ? ["OPERATOR"]
+          : [];
+        setSelectedCreateRole(filter[0] ?? "");
+      })
+      .catch(() => router.replace('/login'));
+  }, [router]);
+
+  useEffect(() => {
     Promise.all([
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/settings/departements`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      }).then(res => res.json()),
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/settings/shifts`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      }).then(res => res.json()),
+      fetchDepartements(),
+      fetchShifts(),
     ]).then(([depts, shfts]) => {
-      setDepartments(depts);
-      setShifts(shfts);
+      setDepartments(depts.slice(1).map((nom, i) => ({ id: i + 1, nom })));
+      setShifts(shfts.slice(1).map((nom, i) => ({ id: i + 1, nom })));
     });
-    loadUsers();
   }, []);
 
-  async function loadUsers() {
+  // Load users once the role is resolved (myRole starts null, is set once)
+  useEffect(() => {
+    if (myRole === null) return;
+    loadUsers(myRole);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myRole]);
+
+  async function loadUsers(currentRole: string | null = myRole) {
     setLoading(true);
     setError("");
     try {
-      const token = getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch('/api/proxy/users');
       if (!res.ok) throw new Error("Failed to load users");
       let data: User[] = await res.json();
       // Filter by manager logic
-      if (myRole === "PLANT_MANAGER") {
+      if (currentRole === "PLANT_MANAGER") {
         data = data.filter((u) => ["PRODUCTION_MANAGER", "MAINTENANCE_MANAGER", "QUALITY_MANAGER"].includes(u.role));
-      } else if (myRole === "MAINTENANCE_MANAGER") {
+      } else if (currentRole === "MAINTENANCE_MANAGER") {
         data = data.filter((u) => u.role === "MAINTENANCE_TECH");
-      } else if (myRole === "QUALITY_MANAGER") {
+      } else if (currentRole === "QUALITY_MANAGER") {
         data = data.filter((u) => u.role === "QUALITY_TECH");
-      } else if (myRole === "PRODUCTION_MANAGER") {
+      } else if (currentRole === "PRODUCTION_MANAGER") {
         data = data.filter((u) => u.role === "TEAM_LEADER");
-      } else if (myRole === "TEAM_LEADER") {
+      } else if (currentRole === "TEAM_LEADER") {
         data = data.filter((u) => u.role === "OPERATOR");
       } else {
         data = [];
@@ -115,13 +128,9 @@ export default function UsersPage() {
     const prenom = nameParts.length > 1 ? nameParts.shift() || newUserName : newUserName;
     const nom = nameParts.length ? nameParts.join(" ") : newUserName;
     try {
-      const token = getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users`, {
+      const res = await fetch('/api/proxy/users', {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nom,
           prenom,
@@ -141,7 +150,7 @@ export default function UsersPage() {
       setNewUserPassword("");
       setNewUserDepartmentId(null);
       setNewUserShiftId(null);
-      loadUsers();
+      loadUsers(myRole);
     } catch (err) {
       alert("Error creating user");
     } finally {
@@ -160,13 +169,9 @@ export default function UsersPage() {
     if (!editUser || editDepartmentId == null || editShiftId == null) return;
     setSavingEdit(true);
     try {
-      const token = getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users/${editUser.id}`, {
+      const res = await fetch(`/api/proxy/users/${editUser.id}`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           departementId: editDepartmentId,
           shiftId: editShiftId,
@@ -176,7 +181,7 @@ export default function UsersPage() {
       setEditUser(null);
       setEditDepartmentId(null);
       setEditShiftId(null);
-      loadUsers();
+      loadUsers(myRole);
     } catch (err) {
       alert("Error updating user");
     } finally {
@@ -201,8 +206,8 @@ export default function UsersPage() {
               Add User
             </button>
             <button
-              onClick={() => {
-                localStorage.clear();
+              onClick={async () => {
+                await fetch('/api/auth/logout', { method: 'POST' });
                 router.replace("/login");
               }}
               className="flex items-center gap-2 text-sm text-gray-500 hover:text-red-500 transition-colors"

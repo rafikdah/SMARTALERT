@@ -6,6 +6,7 @@ import { MachinesModule } from './machines/machines.module';
 import { AlertsModule } from './alerts/alerts.module';
 import { SettingsModule } from './settings/settings.module';
 import { EscalationModule } from './escalation/escalation.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { EscalationModule } from './escalation/escalation.module';
     AlertsModule,
     SettingsModule,
     EscalationModule,
+    ReportsModule,
   ],
 })
 export class AppModule {}

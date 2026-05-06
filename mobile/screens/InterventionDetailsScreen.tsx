@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
 import axios from 'axios';
-
-const API_URL = 'http://10.245.23.9:3000';
+import { API_URL } from '../config/api';
 
 export default function InterventionDetailsScreen({ route, navigation }: any) {
   const { alerte, token } = route.params;
@@ -89,23 +88,32 @@ export default function InterventionDetailsScreen({ route, navigation }: any) {
     }
   };
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Intervention Details</Text>
-      <Text style={styles.subtitle}>Complete all required fields</Text>
-
-      {/* 🔥 TIMER UI */}
-      <View style={styles.timerCard}>
-        <Text style={styles.timerLabel}>Intervention Timer</Text>
-        <Text style={styles.timer}>{formatTime(seconds)}</Text>
-        <Text style={styles.timerSub}>Time elapsed</Text>
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <Text style={styles.backBtnText}>‹</Text>
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Intervention</Text>
+          <Text style={styles.headerSubtitle}>ALT{String(alerte.id).padStart(3, '0')}</Text>
+        </View>
+        <View style={{ width: 36 }} />
       </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Timer */}
+        <View style={styles.timerCard}>
+          <Text style={styles.timerLabel}>Intervention Timer</Text>
+          <Text style={styles.timer}>{formatTime(seconds)}</Text>
+          <Text style={styles.timerSub}>Time elapsed</Text>
+        </View>
 
       {/* Description */}
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Description de la panne *</Text>
+        <Text style={styles.label}>Fault Description *</Text>
         <TextInput
           style={styles.textArea}
-          placeholder="Décrivez la panne observée..."
+          placeholder="Describe the observed fault..."
           multiline
           value={descriptionPanne}
           onChangeText={setDescriptionPanne}
@@ -115,10 +123,10 @@ export default function InterventionDetailsScreen({ route, navigation }: any) {
 
       {/* Cause racine */}
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Cause racine *</Text>
+        <Text style={styles.label}>Root Cause *</Text>
         <TextInput
           style={styles.textArea}
-          placeholder="Décrivez la cause racine de la panne..."
+          placeholder="Describe the root cause of the fault..."
           multiline
           value={causeRacine}
           onChangeText={setCauseRacine}
@@ -131,7 +139,7 @@ export default function InterventionDetailsScreen({ route, navigation }: any) {
         <Text style={styles.label}>Solution *</Text>
         <TextInput
           style={styles.textArea}
-          placeholder="Décrivez la solution appliquée..."
+          placeholder="Describe the solution applied..."
           multiline
           value={solution}
           onChangeText={setSolution}
@@ -141,10 +149,10 @@ export default function InterventionDetailsScreen({ route, navigation }: any) {
 
       {/* Pièces utilisées */}
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Pièces utilisées</Text>
+        <Text style={styles.label}>Parts Used</Text>
         <TextInput
           style={styles.textArea}
-          placeholder="Liste des pièces utilisées..."
+          placeholder="List the parts used..."
           multiline
           value={piecesUtilisees}
           onChangeText={setPiecesUtilisees}
@@ -173,37 +181,33 @@ export default function InterventionDetailsScreen({ route, navigation }: any) {
     {loading ? (
       <ActivityIndicator color="#fff" />
     ) : (
-      <Text style={styles.buttonText}>Demander validation</Text>
+      <Text style={styles.buttonText}>Request Validation</Text>
     )}
   </TouchableOpacity>
 )}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingBottom: 50, backgroundColor: '#F2F4F7' },
-  title: { fontSize: 20, fontWeight: '700', marginBottom: 4 },
-  subtitle: { fontSize: 12, color: '#888', marginBottom: 16 },
-
-  // 🔥 TIMER STYLE (comme ton image)
-  timerCard: {
-    backgroundColor: '#EDE0D4',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  timerLabel: { fontSize: 12, color: '#8B5E3C' },
-  timer: { fontSize: 26, fontWeight: 'bold', color: '#8B0000', marginVertical: 5 },
-  timerSub: { fontSize: 11, color: '#C0392B' },
-
-  formGroup: { marginBottom: 16 },
-  label: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
-  textArea: { backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#E0E0E0', padding: 12, minHeight: 80, textAlignVertical: 'top' },
-  charCount: { fontSize: 10, color: '#AAA', marginTop: 4, textAlign: 'right' },
-
-  button: { backgroundColor: '#16A34A', padding: 16, borderRadius: 10, alignItems: 'center', marginTop: 20 },
+  container:      { flex: 1, backgroundColor: '#F2F4F7' },
+  header:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: Platform.OS === 'ios' ? 50 : 40, paddingBottom: 16, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#EEEEEE' },
+  backBtn:        { width: 36, height: 36, borderRadius: 8, backgroundColor: '#F0F4FA', alignItems: 'center', justifyContent: 'center' },
+  backBtnText:    { fontSize: 24, color: '#1E3A5F', lineHeight: 28 },
+  headerCenter:   { alignItems: 'center' },
+  headerTitle:    { fontSize: 18, fontWeight: '700', color: '#1A1A1A' },
+  headerSubtitle: { fontSize: 12, color: '#888888', marginTop: 2 },
+  scrollContent:  { padding: 20, paddingBottom: 50 },
+  timerCard:      { backgroundColor: '#1E3A5F', padding: 20, borderRadius: 12, alignItems: 'center', marginBottom: 20, elevation: 3 },
+  timerLabel:     { fontSize: 12, color: '#B0C4DE', marginBottom: 4 },
+  timer:          { fontSize: 34, fontWeight: 'bold', color: '#FFFFFF', marginVertical: 4 },
+  timerSub:       { fontSize: 11, color: '#B0C4DE' },
+  formGroup:      { marginBottom: 16 },
+  label:          { fontSize: 13, fontWeight: '600', color: '#333333', marginBottom: 6 },
+  textArea:       { backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E0E0E0', padding: 12, minHeight: 80, textAlignVertical: 'top', fontSize: 14, color: '#1A1A1A' },
+  charCount:      { fontSize: 10, color: '#AAAAAA', marginTop: 4, textAlign: 'right' },
+  button:         { height: 52, backgroundColor: '#16A34A', borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 8, elevation: 3 },
   buttonDisabled: { backgroundColor: '#A5D6A7' },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  buttonText:     { color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
 });

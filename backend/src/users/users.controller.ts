@@ -34,9 +34,9 @@ export class UsersController {
   )
   create(
     @Body() dto: CreateUserDto,
-    @Request() req: { user: { role: Role } },
+    @Request() req: { user: { id: number; role: Role } },
   ) {
-    return this.usersService.create(dto, req.user.role);
+    return this.usersService.create(dto, req.user);
   }
 
   @Get()
@@ -64,11 +64,22 @@ export class UsersController {
   }
 
   @Get('stats')
-  @Roles('MAINTENANCE_MANAGER')
+  @Roles('PLANT_MANAGER', 'MAINTENANCE_MANAGER', 'QUALITY_MANAGER', 'PRODUCTION_MANAGER', 'TEAM_LEADER')
   getStats() {
     return this.usersService.getStats();
   }
- 
+
+  @Put('push-token')
+  async savePushToken(
+    @Request() req,
+    @Body() body: { token: string },
+  ) {
+    return this.prisma.user.update({
+      where: { id: req.user.id },
+      data: { expoPushToken: body.token },
+    });
+  }
+
   @Get(':id')
   @Roles(
     'PLANT_MANAGER',
@@ -104,16 +115,4 @@ export class UsersController {
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.usersService.remove(id);
   }
-
-@Put('push-token')
-@UseGuards(JwtAuthGuard)
-async savePushToken(
-  @Request() req,
-  @Body() body: { token: string }
-) {
-  return this.prisma.user.update({
-    where: { id: req.user.id },
-    data: { expoPushToken: body.token }
-  });
-}
 }

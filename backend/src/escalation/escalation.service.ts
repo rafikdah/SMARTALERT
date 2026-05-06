@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { AlertStatus, NiveauEscalade } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class EscalationService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
+  ) {}
 
   async checkEscalades() {
     const now = new Date();
@@ -36,6 +40,25 @@ export class EscalationService {
           },
         });
         console.log(`⚠️ Alerte #${alerte.id} — TeamLeader notifié`);
+
+        // Notify team leaders in same dept
+        const teamLeaders = await this.prisma.user.findMany({
+          where: {
+            role: 'TEAM_LEADER',
+            departementId: alerte.departementId,
+            expoPushToken: { not: null },
+          },
+          select: { expoPushToken: true },
+        });
+        const tokens = teamLeaders.map((u) => u.expoPushToken!);
+        if (tokens.length > 0) {
+          await this.notifications.send(
+            tokens,
+            '⚠️ Unaccepted Alert',
+            `Alert #${alerte.id} has not been accepted for 3+ minutes`,
+            { alerteId: alerte.id, type: 'ESCALADE_TEAM_LEADER' },
+          );
+        }
       }
     }
 
@@ -66,6 +89,25 @@ export class EscalationService {
           },
         });
         console.log(`🔴 Alerte #${alerte.id} — MaintenanceManager notifié`);
+
+        // Notify maintenance managers in same dept
+        const managers = await this.prisma.user.findMany({
+          where: {
+            role: 'MAINTENANCE_MANAGER',
+            departementId: alerte.departementId,
+            expoPushToken: { not: null },
+          },
+          select: { expoPushToken: true },
+        });
+        const tokens = managers.map((u) => u.expoPushToken!);
+        if (tokens.length > 0) {
+          await this.notifications.send(
+            tokens,
+            '🔴 Long Intervention',
+            `Alert #${alerte.id} has been in progress for 20+ minutes`,
+            { alerteId: alerte.id, type: 'ESCALADE_MAINTENANCE_MGR' },
+          );
+        }
       }
     }
 
@@ -99,6 +141,25 @@ export class EscalationService {
         },
       });
       console.log(`🚨 Alerte #${alerte.id} — LATE`);
+
+      // Notify maintenance managers in same dept
+      const managers = await this.prisma.user.findMany({
+        where: {
+          role: 'MAINTENANCE_MANAGER',
+          departementId: alerte.departementId,
+          expoPushToken: { not: null },
+        },
+        select: { expoPushToken: true },
+      });
+      const lateTokens = managers.map((u) => u.expoPushToken!);
+      if (lateTokens.length > 0) {
+        await this.notifications.send(
+          lateTokens,
+          '🚨 Alert LATE',
+          `Alert #${alerte.id} has been running for over 1 hour`,
+          { alerteId: alerte.id, type: 'ESCALADE_LATE' },
+        );
+      }
     }
 
     const alertes24h = await this.prisma.alerte.findMany({
@@ -131,6 +192,24 @@ export class EscalationService {
         },
       });
       console.log(`💀 Alerte #${alerte.id} — CRITICAL`);
+
+      // Notify plant managers
+      const plantManagers = await this.prisma.user.findMany({
+        where: {
+          role: 'PLANT_MANAGER',
+          expoPushToken: { not: null },
+        },
+        select: { expoPushToken: true },
+      });
+      const critTokens = plantManagers.map((u) => u.expoPushToken!);
+      if (critTokens.length > 0) {
+        await this.notifications.send(
+          critTokens,
+          '💀 Alert CRITICAL',
+          `Alert #${alerte.id} has been running for over 24 hours`,
+          { alerteId: alerte.id, type: 'ESCALADE_CRITICAL' },
+        );
+      }
     }
   }
 }

@@ -33,6 +33,7 @@ export class SettingsController {
     'PRODUCTION_MANAGER',
     'MAINTENANCE_MANAGER',
     'QUALITY_MANAGER',
+    'TEAM_LEADER',
   )
   findAllDepartements() {
     return this.settingsService.findAllDepartements();
@@ -65,6 +66,7 @@ export class SettingsController {
     'PRODUCTION_MANAGER',
     'MAINTENANCE_MANAGER',
     'QUALITY_MANAGER',
+    'TEAM_LEADER',
   )
   findAllShifts() {
     return this.settingsService.findAllShifts();

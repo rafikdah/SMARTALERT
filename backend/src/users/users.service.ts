@@ -26,12 +26,26 @@ const ALLOWED_CREATIONS: Partial<Record<Role, Role[]>> = {
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
-  async create(dto: CreateUserDto, currentUserRole: Role) {
-    const allowed = ALLOWED_CREATIONS[currentUserRole] || [];
+  async create(dto: CreateUserDto, currentUser: { id: number; role: Role }) {
+    const allowed = ALLOWED_CREATIONS[currentUser.role] || [];
     if (!allowed.includes(dto.role)) {
       throw new ForbiddenException(
-        `${currentUserRole} ne peut pas créer un ${dto.role}`,
+        `${currentUser.role} ne peut pas créer un ${dto.role}`,
       );
+    }
+
+    if (currentUser.role === Role.TEAM_LEADER) {
+      const leader = await this.prisma.user.findUnique({
+        where: { id: currentUser.id },
+      });
+      if (!leader) {
+        throw new NotFoundException('Utilisateur authentifié introuvable');
+      }
+      if (dto.departementId !== leader.departementId) {
+        throw new ForbiddenException(
+          'Un team leader ne peut créer des opérateurs que dans son département',
+        );
+      }
     }
 
     const exists = await this.prisma.user.findFirst({
@@ -72,8 +86,10 @@ export class UsersService {
         matricule: true,
         role: true,
         present: true,
-        departement: { select: { nom: true } },
-        shift: { select: { nom: true } },
+        departementId: true,
+        departement: { select: { id: true, nom: true } },
+        shiftId: true,
+        shift: { select: { id: true, nom: true } },
         createdAt: true,
       },
     });
@@ -155,12 +171,17 @@ export class UsersService {
 
   // ── Statistiques des utilisateurs ─────────────────────
   async getStats() {
-    const [maintenanceTechs, qualityTechs] = await Promise.all([
+    const [maintenanceTechs, qualityTechs, teamLeaders, operators, maintenanceManagers, qualityManagers, productionManagers] = await Promise.all([
       this.prisma.user.count({ where: { role: 'MAINTENANCE_TECH' } }),
       this.prisma.user.count({ where: { role: 'QUALITY_TECH' } }),
+      this.prisma.user.count({ where: { role: 'TEAM_LEADER' } }),
+      this.prisma.user.count({ where: { role: 'OPERATOR' } }),
+      this.prisma.user.count({ where: { role: 'MAINTENANCE_MANAGER' } }),
+      this.prisma.user.count({ where: { role: 'QUALITY_MANAGER' } }),
+      this.prisma.user.count({ where: { role: 'PRODUCTION_MANAGER' } }),
     ]);
 
-    return { maintenanceTechs, qualityTechs };
+    return { maintenanceTechs, qualityTechs, teamLeaders, operators, maintenanceManagers, qualityManagers, productionManagers };
   }
   
 }

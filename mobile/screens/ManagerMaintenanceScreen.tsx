@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useState,useEffect } from 'react';
 import axios from 'axios';
-const API_URL = 'http://10.245.23.9:3000';
+import { API_URL } from '../config/api';
 export default function ManagerMaintenanceScreen({ route, navigation }: any) {
   const { user, token } = route.params;
   const [userStats, setUserStats] = useState({
@@ -65,7 +65,18 @@ export default function ManagerMaintenanceScreen({ route, navigation }: any) {
 
       {/* HEADER */}
       <View style={styles.header}>
-        <Text style={styles.title}>Manager Maintenance</Text>
+        <View style={styles.headerLeft}>
+          <View style={styles.headerIcon}>
+            <Text style={styles.headerIconText}>🔧</Text>
+          </View>
+          <View>
+            <Text style={styles.title}>Maintenance Manager</Text>
+            <Text style={styles.subtitle}>{user.prenom} {user.nom}</Text>
+          </View>
+        </View>
+        <TouchableOpacity style={styles.logoutBtn} onPress={() => navigation.replace('Login')}>
+          <Text style={styles.logoutText}>⏻</Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -100,7 +111,7 @@ export default function ManagerMaintenanceScreen({ route, navigation }: any) {
 
         <TouchableOpacity
           style={styles.menuItem}
-          onPress={() => navigation.navigate('MaintenanceAlertsScreen')}
+          onPress={() => navigation.navigate('MaintenanceAlertsScreen', { token })}
         >
           <Text style={styles.menuTitle}>Alerts Management</Text>
           <Text style={styles.menuDesc}>Assign & manage alerts</Text>
@@ -108,7 +119,7 @@ export default function ManagerMaintenanceScreen({ route, navigation }: any) {
 
         <TouchableOpacity
           style={styles.menuItem}
-          onPress={() => navigation.navigate('MachinesScreen')}
+          onPress={() => navigation.navigate('MachinesScreen', { token })}
         >
           <Text style={styles.menuTitle}>Machines</Text>
           <Text style={styles.menuDesc}>View all machines</Text>
@@ -116,7 +127,7 @@ export default function ManagerMaintenanceScreen({ route, navigation }: any) {
 
         <TouchableOpacity
           style={styles.menuItem}
-          onPress={() => navigation.navigate('TechniciansScreen')}
+          onPress={() => navigation.navigate('ManageUsers', { token, user })}
         >
           <Text style={styles.menuTitle}>Technicians</Text>
           <Text style={styles.menuDesc}>Manage maintenance team</Text>
@@ -130,16 +141,23 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F2F4F7' },
   
     header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
       paddingTop: Platform.OS === 'ios' ? 50 : 40,
-      paddingBottom: 20,
+      paddingBottom: 16,
       paddingHorizontal: 20,
-      backgroundColor: '#FFF'
+      backgroundColor: '#FFFFFF',
+      borderBottomWidth: 1,
+      borderBottomColor: '#EEEEEE',
     },
-  
-    title: {
-      fontSize: 20,
-      fontWeight: '700'
-    },
+    headerLeft:     { flexDirection: 'row', alignItems: 'center' },
+    headerIcon:     { width: 36, height: 36, borderRadius: 9, backgroundColor: '#1E3A5F', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+    headerIconText: { fontSize: 18 },
+    title:          { fontSize: 18, fontWeight: '700', color: '#1A1A1A' },
+    subtitle:       { fontSize: 12, color: '#888888', marginTop: 2 },
+    logoutBtn:      { width: 36, height: 36, borderRadius: 8, backgroundColor: '#F0F4FA', alignItems: 'center', justifyContent: 'center' },
+    logoutText:     { fontSize: 18, color: '#1E3A5F' },
   
     content: {
       padding: 20

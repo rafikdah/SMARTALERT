@@ -4,8 +4,7 @@ import {
   ScrollView, ActivityIndicator, Alert, RefreshControl, Platform
 } from 'react-native';
 import axios from 'axios';
-
-const API_URL = 'http://10.245.23.9:3000';
+import { API_URL } from '../config/api';
 
 export default function QualityTechScreen({ route, navigation }: any) {
   const { user, token } = route.params;

@@ -4,8 +4,7 @@ import {
   ScrollView, ActivityIndicator, Alert, Platform, RefreshControl,
 } from 'react-native';
 import axios from 'axios';
-
-const API_URL = 'http://10.245.23.9:3000';
+import { API_URL } from '../config/api';
 
 export default function MaintenanceTechScreen({ route, navigation }: any) {
   const { user, token } = route.params;
@@ -15,6 +14,7 @@ export default function MaintenanceTechScreen({ route, navigation }: any) {
   const [loading, setLoading]     = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [accepting, setAccepting] = useState<number | null>(null);
+  const [requesting, setRequesting] = useState<number | null>(null);
   
   useEffect(() => {
     fetchAlerts();
@@ -26,13 +26,16 @@ export default function MaintenanceTechScreen({ route, navigation }: any) {
   const fetchAlerts = async () => {
     try {
       const [newAlerts, inProgress] = await Promise.all([
-        axios.get(`${API_URL}/alerts?statut=NEW`, {
-          headers: { Authorization: `Bearer ${token}` }
-        }),
-        axios.get(`${API_URL}/alerts?statut=ACCEPTED`, {
-          headers: { Authorization: `Bearer ${token}` }
-        }),
-      ]);
+  axios.get(
+    `${API_URL}/alerts?statut=NEW&shiftId=${user.shiftId}&departementId=${user.departementId}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  ),
+  axios.get(
+    `${API_URL}/alerts?statut=IN_PROGRESS`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  ),
+]);
+      
       setAlerts(newAlerts.data);
       setMyTasks(inProgress.data.filter((a: any) => a.accepteurId === user.id));
     } catch (error) {
@@ -47,15 +50,24 @@ export default function MaintenanceTechScreen({ route, navigation }: any) {
     setAccepting(alerte.id);
   
     try {
-      await axios.post(
+      const acceptRes = await axios.post(
         `${API_URL}/alerts/${alerte.id}/accept`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
+
+      const acceptedAlert = acceptRes.data;
+
+      // Keep lists in sync immediately for better UX.
+      setAlerts((prev) => prev.filter((item) => item.id !== alerte.id));
+      setMyTasks((prev) => {
+        const exists = prev.some((item) => item.id === acceptedAlert.id);
+        return exists ? prev : [acceptedAlert, ...prev];
+      });
   
       // 🚀 Navigation directe après accept
       navigation.navigate('AlertDetail', {
-        alerte,
+        alerte: acceptedAlert,
         token,
         user,
       });
@@ -64,6 +76,54 @@ export default function MaintenanceTechScreen({ route, navigation }: any) {
       Alert.alert('Error', error?.response?.data?.message || 'Failed to accept');
     } finally {
       setAccepting(null);
+    }
+  };
+
+  const handleAcceptAndStart = async (alerte: any) => {
+    setAccepting(alerte.id);
+
+    try {
+      await axios.post(
+        `${API_URL}/alerts/${alerte.id}/accept`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      const startRes = await axios.post(
+        `${API_URL}/alerts/${alerte.id}/start`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      setAlerts((prev) => prev.filter((item) => item.id !== alerte.id));
+      setMyTasks((prev) => prev.filter((item) => item.id !== alerte.id));
+
+      navigation.navigate('InterventionDetails', {
+        alerte: { ...alerte, statut: 'IN_PROGRESS' },
+        token,
+        intervention: startRes.data,
+      });
+    } catch (error: any) {
+      Alert.alert('Error', error?.response?.data?.message || 'Failed to accept and start');
+    } finally {
+      setAccepting(null);
+    }
+  };
+
+  const handleRequestValidation = async (alerte: any) => {
+    setRequesting(alerte.id);
+    try {
+      await axios.post(
+        `${API_URL}/alerts/${alerte.id}/request-validation`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setMyTasks((prev) => prev.filter((item) => item.id !== alerte.id));
+      Alert.alert('Success', 'Validation requested!');
+    } catch (error: any) {
+      Alert.alert('Error', error?.response?.data?.message || 'Failed to request validation');
+    } finally {
+      setRequesting(null);
     }
   };
 
@@ -180,25 +240,43 @@ export default function MaintenanceTechScreen({ route, navigation }: any) {
                 </Text>
               </View>
 
-              {/* Accept Button */}
-              <TouchableOpacity
-                style={[
-                  styles.acceptButton,
-                  accepting === alerte.id && styles.acceptButtonDisabled
-                ]}
-                onPress={() => handleAccept(alerte)}
-                disabled={accepting === alerte.id}
-                activeOpacity={0.8}
-              >
-                {accepting === alerte.id ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <>
-                    <Text style={styles.acceptButtonIcon}>✓</Text>
-                    <Text style={styles.acceptButtonText}>Accept Alert</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+              {/* Accept Actions */}
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.acceptButton,
+                    accepting === alerte.id && styles.acceptButtonDisabled
+                  ]}
+                  onPress={() => handleAccept(alerte)}
+                  disabled={accepting === alerte.id}
+                  activeOpacity={0.8}
+                >
+                  {accepting === alerte.id ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <>
+                      <Text style={styles.acceptButtonIcon}>✓</Text>
+                      <Text style={styles.acceptButtonText}>Accept</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.startNowButton,
+                    accepting === alerte.id && styles.acceptButtonDisabled
+                  ]}
+                  onPress={() => handleAcceptAndStart(alerte)}
+                  disabled={accepting === alerte.id}
+                  activeOpacity={0.8}
+                >
+                  {accepting === alerte.id ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.startNowButtonText}>Accept + Start</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
 
             </View>
           ))
@@ -209,23 +287,37 @@ export default function MaintenanceTechScreen({ route, navigation }: any) {
           <>
             <Text style={styles.sectionTitle}>My Tasks</Text>
             {myTasks.map((alerte) => (
-              <TouchableOpacity
-                key={alerte.id}
-                style={styles.taskCard}
-                onPress={() => navigation.navigate('AlertDetail', { alerte, token, user })}
-                activeOpacity={0.8}
-              >
-                <View style={styles.taskCardLeft}>
-                  <Text style={styles.taskId}>
-                    ALT{String(alerte.id).padStart(3, '0')}
-                  </Text>
-                  <Text style={styles.taskMachine}>
-                    {alerte.machine?.nom}
-                  </Text>
-                  <Text style={styles.taskStatus}>{alerte.statut}</Text>
-                </View>
-                <Text style={styles.arrowIcon}>›</Text>
-              </TouchableOpacity>
+              <View key={alerte.id} style={styles.taskCard}>
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  onPress={() => navigation.navigate('AlertDetail', { alerte, token, user })}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.taskCardLeft}>
+                    <Text style={styles.taskId}>
+                      ALT{String(alerte.id).padStart(3, '0')}
+                    </Text>
+                    <Text style={styles.taskMachine}>
+                      {alerte.machine?.nom}
+                    </Text>
+                    <Text style={styles.taskStatus}>{alerte.statut}</Text>
+                  </View>
+                </TouchableOpacity>
+                {alerte.statut === 'IN_PROGRESS' && alerte.intervention && (
+                  <TouchableOpacity
+                    style={styles.requestValidationBtn}
+                    onPress={() => handleRequestValidation(alerte)}
+                    disabled={requesting === alerte.id}
+                    activeOpacity={0.8}
+                  >
+                    {requesting === alerte.id ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <Text style={styles.requestValidationText}>Request Validation</Text>
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
             ))}
           </>
         )}
@@ -283,11 +375,14 @@ const styles = StyleSheet.create({
   alertTime:          { fontSize: 11, color: '#AAAAAA' },
   alertCreator:       { fontSize: 11, color: '#AAAAAA' },
 
-  // Accept Button
-  acceptButton:       { height: 44, backgroundColor: '#2563EB', borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  // Accept Actions
+  actionRow:          { flexDirection: 'row', gap: 8 },
+  acceptButton:       { flex: 1, height: 44, backgroundColor: '#2563EB', borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   acceptButtonDisabled:{ backgroundColor: '#CCCCCC' },
   acceptButtonIcon:   { fontSize: 16, color: '#FFFFFF', fontWeight: '700' },
   acceptButtonText:   { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  startNowButton:     { flex: 1, height: 44, backgroundColor: '#16A34A', borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  startNowButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
 
   // Task Card
   taskCard:           { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 16, marginBottom: 12, elevation: 2, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -295,4 +390,6 @@ const styles = StyleSheet.create({
   taskId:             { fontSize: 14, fontWeight: '700', color: '#1E3A5F', marginBottom: 4 },
   taskMachine:        { fontSize: 13, color: '#444444', marginBottom: 4 },
   taskStatus:         { fontSize: 12, color: '#888888' },
+  requestValidationBtn: { backgroundColor: '#F59E0B', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginLeft: 10 },
+  requestValidationText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
 });

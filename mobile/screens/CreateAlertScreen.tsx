@@ -5,8 +5,7 @@ import {
   Alert, Platform,
 } from 'react-native';
 import axios from 'axios';
-
-const API_URL = 'http://10.245.23.9:3000';
+import { API_URL } from '../config/api';
 
 export default function CreateAlertScreen({ route, navigation }: any) {
   const { user, token } = route.params;
@@ -28,7 +27,11 @@ export default function CreateAlertScreen({ route, navigation }: any) {
       const response = await axios.get(`${API_URL}/machines`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setMachines(response.data);
+      const allMachines = response.data || [];
+      const filtered = user.departementId
+        ? allMachines.filter((m: any) => m.departement?.id === user.departementId || m.departementId === user.departementId)
+        : allMachines;
+      setMachines(filtered);
     } catch (error) {
       Alert.alert('Error', 'Cannot load machines');
     } finally {
@@ -187,7 +190,7 @@ export default function CreateAlertScreen({ route, navigation }: any) {
           <TouchableOpacity style={styles.imageBox} activeOpacity={0.7}>
             <Text style={styles.cameraIcon}>📷</Text>
             <Text style={styles.imageBoxText}>Tap to add photo</Text>
-            <Text style={styles.imageBoxSubtext}>إمكانية إضافة صورة</Text>
+            <Text style={styles.imageBoxSubtext}>Add image (optional)</Text>
           </TouchableOpacity>
         </View>
 

@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
+import Constants from 'expo-constants';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, ActivityIndicator,
   Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import axios from 'axios';
-
-const API_URL = 'http://10.245.23.9:3000';
+import { API_URL } from '../config/api';
 
 export default function LoginScreen({ navigation }: any) {
   const [matricule, setMatricule] = useState('');
@@ -19,44 +21,135 @@ export default function LoginScreen({ navigation }: any) {
         case 'OPERATOR':
           navigation.navigate('CreateAlert', { user, token });
           break;
-    
+
         case 'MAINTENANCE_TECH':
           navigation.navigate('MaintenanceTech', { user, token });
           break;
-    
+
         case 'QUALITY_TECH':
           navigation.navigate('QualityTech', { user, token });
           break;
-    
+
+        case 'TEAM_LEADER':
+          navigation.navigate('TeamLeader', { user, token });
+          break;
+
         case 'MAINTENANCE_MANAGER':
           navigation.navigate('ManagerMaintenance', { user, token });
           break;
-    
+
+        case 'QUALITY_MANAGER':
+          navigation.navigate('QualityManager', { user, token });
+          break;
+
+        case 'PRODUCTION_MANAGER':
+          navigation.navigate('ProductionManager', { user, token });
+          break;
+
+        case 'PLANT_MANAGER':
+          navigation.navigate('PlantManager', { user, token });
+          break;
+
         default:
           Alert.alert('Error', 'Unknown role');
       }
     };
-  const handleLogin = async () => {
-    if (!matricule.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please fill in all fields');
-      return;
-    }
-    setLoading(true);
-    try {
-      const response = await axios.post(`${API_URL}/auth/login`, {
-        matricule,
-        password,
-      });
-      const { user, access_token } = response.data;
-      navigateByRole(user, access_token);
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || 'Cannot connect to server';
-      Alert.alert('Login Failed', msg);
-    } finally {
-      setLoading(false);
-    }
-  };
+    async function registerForPushNotifications() {
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'default',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#1E3A5F',
+    });
+  }
 
+  if (!Device.isDevice) {
+    Alert.alert('Error', 'Push notifications require a physical device');
+    return null;
+  }
+
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+
+  if (finalStatus !== 'granted') {
+    Alert.alert('Permission denied for notifications');
+    return null;
+  }
+
+  const projectId =
+    Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+
+  if (!projectId) {
+    Alert.alert(
+      'Push notifications not configured',
+      'Missing Expo project ID. Build and install the development client, then link this app to an Expo project if needed.',
+    );
+    return null;
+  }
+
+  const token = (
+    await Notifications.getExpoPushTokenAsync({ projectId })
+  ).data;
+  console.log('Expo Push Token:', token);
+
+  return token;
+}
+  const handleLogin = async () => {
+  if (!matricule.trim() || !password.trim()) {
+    Alert.alert('Error', 'Please fill in all fields');
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const response = await axios.post(`${API_URL}/auth/login`, {
+      matricule,
+      password,
+    });
+
+    const { user, access_token } = response.data;
+
+    // 🔥 1. récupérer token (non-blocking)
+    let expoPushToken: string | null = null;
+    try {
+      expoPushToken = await registerForPushNotifications();
+    } catch (pushError) {
+      console.warn('[PUSH] Registration failed, skipping:', pushError);
+    }
+    if (expoPushToken) {
+      try {
+        await axios.put(
+          `${API_URL}/users/push-token`,
+          { token: expoPushToken },
+          {
+            headers: { Authorization: `Bearer ${access_token}` },
+          }
+        );
+      } catch (pushSaveError) {
+        console.warn('[PUSH] Failed to save token:', pushSaveError);
+      }
+    }
+
+    // 🔥 3. navigation normale
+    navigateByRole(user, access_token);
+
+  } catch (error: any) {
+    console.log('[LOGIN ERROR]', JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
+    const msg =
+      error?.response?.data?.message ||
+      `Cannot connect to server at ${API_URL}. Check that the backend is running and reachable from Expo.`;
+    Alert.alert('Login Failed', msg);
+  } finally {
+    setLoading(false);
+  }
+};
   const fillDemo = (m: string, p: string) => {
     setMatricule(m);
     setPassword(p);
@@ -64,9 +157,12 @@ export default function LoginScreen({ navigation }: any) {
 
   const DEMO_CREDENTIALS = [
     { label: 'Operator',            matricule: 'OP001',  password: 'ali12345' },
+    { label: 'Team Leader',         matricule: 'TL001',  password: 'team123' },
     { label: 'Maintenance Tech',    matricule: 'MT001',  password: 'nour1234' },
     { label: 'Quality Tech',        matricule: 'QT001',  password: 'sana1234' },
     { label: 'Maintenance Manager', matricule: 'MM001',  password: 'firas123' },
+    { label: 'Production Manager',  matricule: 'PM001',  password: 'prod123' },
+    { label: 'Quality Manager',     matricule: 'QM001',  password: 'qual123' },
     { label: 'Plant Manager',       matricule: 'ADM001', password: 'rafik123' },
   ];
 

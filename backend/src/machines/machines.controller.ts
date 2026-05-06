@@ -43,7 +43,7 @@ export class MachinesController {
   }
 
   @Get('stats')
-  @Roles('MAINTENANCE_MANAGER')
+  @Roles('PLANT_MANAGER', 'MAINTENANCE_MANAGER', 'PRODUCTION_MANAGER')
   getStats() {
     return this.machinesService.getStats();
   }

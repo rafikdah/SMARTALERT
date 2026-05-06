@@ -55,9 +55,19 @@ export class AlertsController {
   }
 
   @Get('stats')
-  @Roles('MAINTENANCE_MANAGER')
+  @Roles('PLANT_MANAGER', 'MAINTENANCE_MANAGER', 'QUALITY_MANAGER')
   getStats() {
     return this.alertsService.getStats();
+  }
+
+  @Get('dashboard')
+  @Roles('PLANT_MANAGER', 'MAINTENANCE_MANAGER', 'QUALITY_MANAGER', 'PRODUCTION_MANAGER')
+  getDashboard(
+    @Query('dateRange') dateRange = 'Last 7 days',
+    @Query('department') department?: string,
+    @Query('shift') shift?: string,
+  ) {
+    return this.alertsService.getDashboardStats({ dateRange, department, shift });
   }
 
   @Get('history')

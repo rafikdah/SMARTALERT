@@ -28,3 +28,9 @@ android/.gradle
 android/app/build
 ios/Pods
 ios/build
+
+# Local tooling and mobile secrets
+backend/.expo/
+mobile/google-services.json
+mobile/test-err*.txt
+mobile/test-output.txt

@@ -21,13 +21,13 @@ enum Role {
 }
 
 enum AlertStatus {
-  NEW                  // Alerte créée par Opérateur ou TechQualite
-  ACCEPTED             // Acceptée par TechMaintenance
-  IN_PROGRESS          // Intervention en cours
-  AWAITING_VALIDATION  // TechMaintenance demande validation → TechQualite
-  BEING_VALIDATED      // TechQualite a accepté, en cours de validation
-  CLOSED               // TechQualite a validé → alerte fermée
-  REJECTED             // TechQualite a refusé → retour IN_PROGRESS
+  NEW // Alerte créée par Opérateur ou TechQualite
+  ACCEPTED // Acceptée par TechMaintenance
+  IN_PROGRESS // Intervention en cours
+  AWAITING_VALIDATION // TechMaintenance demande validation → TechQualite
+  BEING_VALIDATED // TechQualite a accepté, en cours de validation
+  CLOSED // TechQualite a validé → alerte fermée
+  REJECTED // TechQualite a refusé → retour NEW
 }
 
 enum NiveauEscalade {
@@ -52,6 +52,7 @@ model Departement {
   users     User[]
   machines  Machine[]
   createdAt DateTime  @default(now())
+  Alerte    Alerte[]
 }
 
 model Shift {
@@ -61,6 +62,7 @@ model Shift {
   heureFin   DateTime
   users      User[]
   createdAt  DateTime @default(now())
+  Alerte     Alerte[]
 }
 
 model User {
@@ -75,7 +77,7 @@ model User {
   present          Boolean?
   departementId    Int
   shiftId          Int
-   expoPushToken String? 
+  expoPushToken    String?
   departement      Departement    @relation(fields: [departementId], references: [id])
   shift            Shift          @relation(fields: [shiftId], references: [id])
   alertesCreees    Alerte[]       @relation("AlerteCreateur")
@@ -99,41 +101,54 @@ model Machine {
 }
 
 model Alerte {
-  id                      Int            @id @default(autoincrement())
-  description             String
-  photoUrl                String?
-  horodatageCreation      DateTime       @default(now())
+  id                 Int      @id @default(autoincrement())
+  description        String
+  photoUrl           String?
+  horodatageCreation DateTime @default(now())
 
-  // ── Timestamps du cycle de vie ──────────────────────────
-  heureAcceptation        DateTime?      // TechMaintenance accepte (US2)
-  heureDebutIntervention  DateTime?      // TechMaintenance démarre (US3)
-  heureDemandeValidation  DateTime?      // TechMaintenance demande validation (US5)
-  heureAcceptationQualite DateTime?      // TechQualite accepte la validation
-  heureFermeture          DateTime?      // TechQualite valide/ferme (US6)
+  // ── Timestamps ──────────────────────────
+  heureAcceptation        DateTime?
+  heureDebutIntervention  DateTime?
+  heureDemandeValidation  DateTime?
+  heureAcceptationQualite DateTime?
+  heureFermeture          DateTime?
 
-  statut                  AlertStatus    @default(NEW)
-  niveauEscalade          NiveauEscalade @default(NORMAL)
+  statut         AlertStatus    @default(NEW)
+  niveauEscalade NiveauEscalade @default(NORMAL)
 
-  // ── Relations utilisateurs ──────────────────────────────
-  machineId               Int
-  createurId              Int
-  accepteurId             Int?           // TechMaintenance qui accepte l'alerte (US2)
-  validateurId            Int?           // TechQualite qui valide l'intervention (US6)
+  // ── RELATIONS USER ─────────────────────
+  createurId Int
+  createur   User @relation("AlerteCreateur", fields: [createurId], references: [id])
 
-  machine                 Machine        @relation(fields: [machineId], references: [id])
-  createur                User           @relation("AlerteCreateur",   fields: [createurId],   references: [id])
-  accepteur               User?          @relation("AlerteAccepteur",  fields: [accepteurId],  references: [id])
-  validateur              User?          @relation("AlerteValidateur", fields: [validateurId], references: [id])
+  accepteurId Int?
+  accepteur   User? @relation("AlerteAccepteur", fields: [accepteurId], references: [id])
 
-  intervention            Intervention?
-  escalades               Escalade[]
+  validateurId Int?
+  validateur   User? @relation("AlerteValidateur", fields: [validateurId], references: [id])
 
-  createdAt               DateTime       @default(now())
-  updatedAt               DateTime       @updatedAt
+  // ── RELATION MACHINE ───────────────────
+  machineId Int
+  machine   Machine @relation(fields: [machineId], references: [id])
+
+  // ── 🔥 NOUVELLES RELATIONS DIRECTES ────
+  departementId Int
+  departement   Departement @relation(fields: [departementId], references: [id])
+
+  shiftId Int
+  shift   Shift @relation(fields: [shiftId], references: [id])
+
+  // ── AUTRES ─────────────────────────────
+  intervention Intervention?
+  escalades    Escalade[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([statut])
   @@index([machineId])
   @@index([horodatageCreation])
+  @@index([departementId])
+  @@index([shiftId])
 }
 
 model Intervention {

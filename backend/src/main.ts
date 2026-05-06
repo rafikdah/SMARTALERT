@@ -19,7 +19,7 @@ async function bootstrap() {
     transform: true,
   }));
 
-  await app.listen(3000);
-  console.log('Serveur Nest démarré sur http://localhost:3000');
+  await app.listen(3000, '0.0.0.0');
+  console.log('Serveur Nest demarre sur http://0.0.0.0:3000');
 }
 bootstrap();
